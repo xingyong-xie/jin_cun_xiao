@@ -13,6 +13,7 @@ const statusMap = {
 };
 const salesStatusMap = {
   pending: { text: '待出库', color: 'orange' },
+  stocked: { text: '待出库', color: 'orange' },
   confirmed: { text: '已出库', color: 'green' },
   returned: { text: '已退货', color: 'red' }
 };

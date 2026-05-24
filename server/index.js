@@ -10,6 +10,8 @@ const purchaseRoutes = require('./routes/purchase');
 const salesRoutes = require('./routes/sales');
 const inventoryRoutes = require('./routes/inventory');
 const dashboardRoutes = require('./routes/dashboard');
+const backupRoutes = require('./routes/backup');
+const { startScheduledBackup } = require('./utils/backup');
 
 const app = express();
 
@@ -34,6 +36,7 @@ app.use('/api/purchase-orders', purchaseRoutes);
 app.use('/api/sales-orders', salesRoutes);
 app.use('/api/inventory', inventoryRoutes);
 app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/backups', backupRoutes);
 
 // 404 处理：未匹配的 /api 路由返回 JSON 错误
 app.use('/api', (req, res) => {
@@ -51,6 +54,15 @@ app.get('*', (req, res) => {
 const PORT = process.env.PORT || 3001;
 async function start() {
   await initDatabase();
+
+  // 启动定时备份（默认每天凌晨2点，可通过 BACKUP_CRON 环境变量自定义）
+  if (!process.env.BACKUP_DISABLED) {
+    const cronExpression = process.env.BACKUP_CRON || '0 2 * * *';
+    startScheduledBackup(cronExpression);
+  } else {
+    console.log('定时备份已禁用');
+  }
+
   app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
   });

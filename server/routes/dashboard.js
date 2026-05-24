@@ -21,10 +21,10 @@ router.get('/', authMiddleware, async (req, res) => {
       )
     );
 
-    // Today's sales amount
+    // Today's sales amount (订货单的 stocked 状态尚未出库，不计入销售额)
     const todaySalesAmount = extractScalar(
       await db.execute(
-        `SELECT COALESCE(SUM(total_amount), 0) as total FROM sales_orders WHERE status != 'pending' AND ${todayFilter}`
+        `SELECT COALESCE(SUM(total_amount), 0) as total FROM sales_orders WHERE status NOT IN ('pending', 'stocked') AND ${todayFilter}`
       )
     );
 
@@ -35,10 +35,10 @@ router.get('/', authMiddleware, async (req, res) => {
       )
     );
 
-    // Total sales amount
+    // Total sales amount (订货单的 stocked 状态尚未出库，不计入销售额)
     const totalSalesAmount = extractScalar(
       await db.execute(
-        "SELECT COALESCE(SUM(total_amount), 0) as total FROM sales_orders WHERE status != 'pending'"
+        "SELECT COALESCE(SUM(total_amount), 0) as total FROM sales_orders WHERE status NOT IN ('pending', 'stocked')"
       )
     );
 

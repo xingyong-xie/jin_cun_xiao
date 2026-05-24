@@ -175,7 +175,36 @@ router.post('/', authMiddleware, async (req, res) => {
   }
 });
 
+// Stock-in (pre_order only): pending -> stocked, no stock change
+router.put('/:id/stock-in', authMiddleware, async (req, res) => {
+  try {
+    const db = await getDb();
+    const orderId = req.params.id;
+
+    const result = await db.execute('SELECT * FROM sales_orders WHERE id = ?', [orderId]);
+    const order = rowToObject(result);
+    if (!order) {
+      return res.status(404).json({ error: '销货单不存在' });
+    }
+    if (order.order_type !== 'pre_order') {
+      return res.status(400).json({ error: '只有订货单需要确认入库' });
+    }
+    if (order.status !== 'pending') {
+      return res.status(400).json({ error: '只有待入库的订货单才能确认入库' });
+    }
+
+    await db.run("UPDATE sales_orders SET status = 'stocked' WHERE id = ?", [orderId]);
+    saveDb();
+
+    res.json({ message: '入库确认成功' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Confirm sales order (stock out)
+// in_stock: pending -> confirmed
+// pre_order: stocked -> confirmed
 router.put('/:id/confirm', authMiddleware, async (req, res) => {
   try {
     const db = await getDb();
@@ -186,8 +215,12 @@ router.put('/:id/confirm', authMiddleware, async (req, res) => {
     if (!order) {
       return res.status(404).json({ error: '销货单不存在' });
     }
-    if (order.status !== 'pending') {
-      return res.status(400).json({ error: '只有待出库的单据才能确认出库' });
+    const expectedStatus = order.order_type === 'pre_order' ? 'stocked' : 'pending';
+    if (order.status !== expectedStatus) {
+      const tip = order.order_type === 'pre_order'
+        ? '订货单需先确认入库后才能确认出库'
+        : '只有待出库的单据才能确认出库';
+      return res.status(400).json({ error: tip });
     }
 
     const itemsResult = await db.execute('SELECT * FROM sales_order_items WHERE order_id = ?', [orderId]);

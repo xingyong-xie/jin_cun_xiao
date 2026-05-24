@@ -5,14 +5,22 @@ import { PlusOutlined, SearchOutlined, PrinterOutlined } from '@ant-design/icons
 import api from '../../api';
 
 const statusMap = {
-  pending: { text: '待出库', color: 'orange' },
+  pending: { text: '待入库', color: 'gold' },
+  stocked: { text: '待出库', color: 'orange' },
   confirmed: { text: '已出库', color: 'green' },
   returned: { text: '已退货', color: 'red' }
+};
+
+// 现货单不经过 stocked 阶段，pending 直接代表"待出库"
+const inStockStatusMap = {
+  ...statusMap,
+  pending: { text: '待出库', color: 'orange' }
 };
 
 export default function SalesOrderList({ orderType = 'in_stock' }) {
   const isPreOrder = orderType === 'pre_order';
   const pageTitle = isPreOrder ? '订货单' : '现货单';
+  const sm = isPreOrder ? statusMap : inStockStatusMap;
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState('');
@@ -39,6 +47,16 @@ export default function SalesOrderList({ orderType = 'in_stock' }) {
   };
 
   useEffect(() => { fetchOrders(); }, [orderType]);
+
+  const handleStockIn = async (id) => {
+    try {
+      await api.put(`/sales-orders/${id}/stock-in`);
+      message.success('入库确认成功');
+      fetchOrders();
+    } catch (err) {
+      message.error(err.response?.data?.error || '操作失败');
+    }
+  };
 
   const handleConfirm = async (id) => {
     try {
@@ -111,7 +129,7 @@ export default function SalesOrderList({ orderType = 'in_stock' }) {
     { title: '单号', dataIndex: 'order_no', key: 'order_no', render: (v, r) => <a onClick={() => showDetail(r.id)}>{v}</a> },
     { title: '客户', dataIndex: 'customer_name', key: 'customer_name' },
     { title: '总金额', dataIndex: 'total_amount', key: 'total_amount', render: v => `¥${v?.toFixed(2)}` },
-    { title: '状态', dataIndex: 'status', key: 'status', render: v => <Tag color={statusMap[v]?.color}>{statusMap[v]?.text}</Tag> },
+    { title: '状态', dataIndex: 'status', key: 'status', render: v => <Tag color={sm[v]?.color}>{sm[v]?.text}</Tag> },
     { title: '操作员', dataIndex: 'operator_name', key: 'operator_name' },
     { title: '创建时间', dataIndex: 'created_at', key: 'created_at' },
     {
@@ -123,7 +141,17 @@ export default function SalesOrderList({ orderType = 'in_stock' }) {
               打印开单
             </Button>
           )}
-          {record.status === 'pending' && (
+          {record.status === 'pending' && isPreOrder && (
+            <Popconfirm title="确认入库？" onConfirm={() => handleStockIn(record.id)}>
+              <Button type="link" size="small">确认入库</Button>
+            </Popconfirm>
+          )}
+          {record.status === 'pending' && !isPreOrder && (
+            <Popconfirm title="确认出库？" onConfirm={() => handleConfirm(record.id)}>
+              <Button type="link" size="small">确认出库</Button>
+            </Popconfirm>
+          )}
+          {record.status === 'stocked' && (
             <Popconfirm title="确认出库？" onConfirm={() => handleConfirm(record.id)}>
               <Button type="link" size="small">确认出库</Button>
             </Popconfirm>
@@ -144,7 +172,10 @@ export default function SalesOrderList({ orderType = 'in_stock' }) {
         <Space>
           <Select placeholder="状态筛选" value={status || undefined} onChange={v => setStatus(v || '')}
             allowClear style={{ width: 120 }}>
-            <Select.Option value="pending">待出库</Select.Option>
+            {isPreOrder && <Select.Option value="pending">待入库</Select.Option>}
+            {isPreOrder
+              ? <Select.Option value="stocked">待出库</Select.Option>
+              : <Select.Option value="pending">待出库</Select.Option>}
             <Select.Option value="confirmed">已出库</Select.Option>
             <Select.Option value="returned">已退货</Select.Option>
           </Select>
@@ -167,7 +198,7 @@ export default function SalesOrderList({ orderType = 'in_stock' }) {
           <div>
             <p><strong>单号：</strong>{detailOrder.order_no}</p>
             <p><strong>客户：</strong>{detailOrder.customer_name}</p>
-            <p><strong>状态：</strong><Tag color={statusMap[detailOrder.status]?.color}>{statusMap[detailOrder.status]?.text}</Tag></p>
+            <p><strong>状态：</strong><Tag color={sm[detailOrder.status]?.color}>{sm[detailOrder.status]?.text}</Tag></p>
             <p><strong>总金额：</strong>¥{detailOrder.total_amount?.toFixed(2)}</p>
             <Table columns={itemColumns} dataSource={detailOrder.items} rowKey="id" pagination={false} size="small" />
           </div>
