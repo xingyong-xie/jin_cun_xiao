@@ -2,7 +2,7 @@ import axios from 'axios';
 import { getToken, logout } from '../utils/auth';
 
 const api = axios.create({
-  baseURL: '/api',
+  baseURL: import.meta.env.BASE_URL + 'api',
   timeout: 10000
 });
 
@@ -19,7 +19,7 @@ api.interceptors.response.use(
   error => {
     if (error.response?.status === 401) {
       logout();
-      window.location.href = '/login';
+      window.location.href = import.meta.env.BASE_URL + 'login';
     }
     return Promise.reject(error);
   }
